@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voters' Service Portal - Online Voting</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ECI Portal CSS Reset & Variables */
+:root {
+    --eci-indigo: #4f3b9b;
+    --eci-indigo-dark: #3a2b75;
+    --eci-indigo-light: #644ec2;
+    --bg-main: #f4f5f8;
+    --surface: #ffffff;
+    --text-main: #1f2937;
+    --text-muted: #4b5563;
+    --border: #d1d5db;
+    
+    /* Card Pastel Colors */
+    --card-pink-bg: #fdf2f8; --card-pink-border: #fbcfe8; --card-pink-btn: #ec4899;
+    --card-blue-bg: #f0f9ff; --card-blue-border: #bae6fd; --card-blue-btn: #0ea5e9;
+    --card-green-bg: #f0fdf4; --card-green-border: #bbf7d0; --card-green-btn: #22c55e;
+    --card-yellow-bg: #fffbeb; --card-yellow-border: #fde047; --card-yellow-btn: #eab308;
+    --card-orange-bg: #fff7ed; --card-orange-border: #fed7aa; --card-orange-btn: #f97316;
+    
+    --success: #15803d;
+    --danger: #b91c1c;
+    --warning: #c2410c;
+    
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Arial', sans-serif;
+    background: var(--bg-main);
+    color: var(--text-main);
+    min-height: 100vh;
+    line-height: 1.5;
+}
+
+/* Mini Top Bar */
+.mini-top-bar {
+    background-color: var(--eci-indigo);
+    height: 30px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 20px;
+    color: white;
+    font-size: 0.75rem;
+    gap: 15px;
+}
+.mini-top-bar span { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.mini-top-bar span:hover { color: #d1d5db; }
+.language-select { background: white; color: var(--text-main); border: none; padding: 2px 5px; font-size: 0.75rem; border-radius: 2px; }
+
+/* Main Header */
+.main-header {
+    background: var(--surface);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-sm);
+    border-bottom: 1px solid #e5e7eb;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.brand-section {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+.brand-logo-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.eci-logo {
+    font-size: 1.8rem;
+    color: #16a34a; /* Greenish icon color */
+    display: flex;
+    align-items: center;
+}
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    border-left: 2px solid #e5e7eb;
+    padding-left: 15px;
+}
+.brand-text-hi { font-weight: 700; font-size: 1.1rem; color: #000; }
+.brand-text-en { font-weight: 700; font-size: 0.9rem; color: #000; letter-spacing: 0.5px; }
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+.login-btn-header {
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.login-btn-header:hover { color: var(--eci-indigo); }
+
+/* Main Container & Sections */
+.section { display: none; max-width: 1400px; margin: 20px auto; padding: 0 20px; animation: fadeIn 0.3s ease; }
+.section.active { display: block; }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Dashboard Layout (Image Match) */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.dashboard-panel {
+    background: transparent;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+.panel-header {
+    background-color: var(--eci-indigo);
+    color: white;
+    padding: 12px 20px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border-radius: var(--radius-md);
+    margin-bottom: 15px;
+    text-transform: uppercase;
+}
+.panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* ECI Style Cards */
+.eci-card {
+    border-radius: var(--radius-md);
+    padding: 20px;
+    display: flex;
+    gap: 20px;
+    position: relative;
+    border: 1px solid;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.eci-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+.card-icon-wrapper {
+    width: 60px;
+    height: 60px;
+    background: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+    border: 2px solid;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+}
+.card-content { flex: 1; }
+.card-title { font-weight: 700; font-size: 1.1rem; margin-bottom: 8px; color: var(--text-main); }
+.card-desc { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px; line-height: 1.4; min-height: 40px; }
+.card-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.card-action-btn {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: opacity 0.2s;
+}
+.card-action-btn:hover { opacity: 0.9; }
+.card-action-link {
+    background: transparent; border: none; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+}
+
+/* Card Theme Colors */
+.card-pink { background: var(--card-pink-bg); border-color: var(--card-pink-border); }
+.card-pink .card-icon-wrapper { border-color: var(--card-pink-border); color: var(--card-pink-btn); }
+.card-pink .card-action-btn { background: var(--card-pink-btn); }
+.card-pink .card-action-link { color: var(--card-pink-btn); }
+
+.card-blue { background: var(--card-blue-bg); border-color: var(--card-blue-border); }
+.card-blue .card-icon-wrapper { border-color: var(--card-blue-border); color: var(--card-blue-btn); }
+.card-blue .card-action-btn { background: var(--card-blue-btn); }
+
+.card-green { background: var(--card-green-bg); border-color: var(--card-green-border); }
+.card-green .card-icon-wrapper { border-color: var(--card-green-border); color: var(--card-green-btn); }
+.card-green .card-action-btn { background: var(--card-green-btn); }
+
+.card-yellow { background: var(--card-yellow-bg); border-color: var(--card-yellow-border); }
+.card-yellow .card-icon-wrapper { border-color: var(--card-yellow-border); color: var(--card-yellow-btn); }
+.card-yellow .card-action-btn { background: var(--card-yellow-btn); }
+
+.card-orange { background: var(--card-orange-bg); border-color: var(--card-orange-border); }
+.card-orange .card-icon-wrapper { border-color: var(--card-orange-border); color: var(--card-orange-btn); }
+.card-orange .card-action-btn { background: var(--card-orange-btn); }
+
+
+/* Standard App Cards & Forms */
+.app-card {
+    background: var(--surface);
+    border-radius: var(--radius-md);
+    padding: 25px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+}
+.app-card h2 { color: var(--eci-indigo); margin-bottom: 20px; font-size: 1.4rem; font-weight: 700; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; }
+.app-card h3 { color: var(--eci-indigo); margin-bottom: 16px; font-size: 1.1rem; font-weight: 600; }
+
+.notification-banner {
+    background: #fffbeb; color: #92400e; padding: 16px 24px; border-radius: var(--radius-sm); margin-bottom: 24px;
+    font-size: 1rem; font-weight: 600; display: none; border: 1px solid #fcd34d; border-left: 5px solid #f59e0b;
+}
+.notification-banner.show { display: flex; align-items: center; gap: 12px; }
+
+/* Forms */
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; margin-bottom: 8px; color: var(--text-main); font-weight: 600; font-size: 0.9rem; }
+.form-group input, .form-group textarea, .form-group select, .state-select {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 0.95rem; transition: all 0.2s; background: #ffffff; color: var(--text-main); font-family: inherit;
+}
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus, .state-select:focus {
+    border-color: var(--eci-indigo); outline: none; box-shadow: 0 0 0 3px rgba(79, 59, 155, 0.15);
+}
+
+/* Tabs */
+.tab-nav {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; border-bottom: 2px solid var(--border); padding-bottom: 10px;
+}
+.tab-nav button {
+    background: #f3f4f6; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 18px;
+    cursor: pointer; font-size: 0.9rem; color: var(--text-muted); font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+}
+.tab-nav button:hover { background: #e5e7eb; color: var(--text-main); }
+.tab-nav button.active { background: var(--eci-indigo); color: white; border-color: var(--eci-indigo); }
+.tab-content { display: none; animation: fadeIn 0.3s ease; }
+.tab-content.active { display: block; }
+
+/* Voting Interface Cards */
+#voter-state-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.voter-state-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    padding: 20px; border-radius: var(--radius-md); cursor: pointer; font-size: 1rem; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); transition: all 0.2s ease;
+}
+.voter-state-tab:hover { border-color: var(--eci-indigo); color: var(--text-main); }
+.voter-state-tab.active { border-color: var(--eci-indigo); background: #f5f3ff; color: var(--eci-indigo); border-top: 3px solid var(--eci-indigo); }
+
+.vote-card {
+    border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px;
+    cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px; background: #f9fafb;
+}
+.vote-card:hover { border-color: var(--eci-indigo); background: #ffffff; box-shadow: var(--shadow-sm); }
+.vote-card.selected { border-color: var(--eci-indigo); background: #f5f3ff; border-left: 4px solid var(--eci-indigo); }
+.vote-card input[type="radio"] { width: 20px; height: 20px; accent-color: var(--eci-indigo); cursor: pointer; }
+.vote-card .candidate-info h3 { margin-bottom: 4px; font-size: 1.15rem; color: var(--text-main); border: none; padding: 0; }
+
+/* Buttons General */
+.btn {
+    padding: 10px 20px; border: none; border-radius: var(--radius-sm); cursor: pointer;
+    font-size: 0.95rem; font-weight: 600; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary { background: var(--eci-indigo); color: white; }
+.btn-primary:hover { background: var(--eci-indigo-dark); }
+.btn-success { background: var(--success); color: white; }
+.btn-success:hover { background: #166534; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-danger:hover { background: #991b1b; }
+.btn-warning { background: var(--warning); color: white; }
+.btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+.btn-block { width: 100%; padding: 14px; font-size: 1rem; }
+
+/* Tables */
+.table-responsive { overflow-x: auto; background: var(--surface); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { background: #f3f4f6; color: var(--eci-indigo); font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f9fafb; }
+
+/* Stats & Progress */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--surface); border-radius: var(--radius-md); padding: 20px; text-align: center; border: 1px solid var(--border); border-top: 4px solid var(--eci-indigo); box-shadow: var(--shadow-sm); }
+.stat-card .stat-number { font-size: 2.2rem; font-weight: 700; color: var(--text-main); line-height: 1; }
+.stat-card .stat-label { color: var(--text-muted); font-size: 0.85rem; margin-top: 8px; font-weight: 600; text-transform: uppercase; }
+
+.progress-bar { background: #e5e7eb; border-radius: 4px; height: 16px; overflow: hidden; margin: 8px 0; }
+.progress-fill { height: 100%; display: flex; align-items: center; justify-content: flex-end; color: white; font-weight: 700; font-size: 0.7rem; transition: width 0.8s ease; padding: 0 8px; background: var(--eci-indigo); }
+
+/* Utility */
+.login-container { max-width: 420px; margin: 40px auto; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.text-center { text-align: center; } .text-muted { color: var(--text-muted); }
+.mt-10 { margin-top: 10px; } .mt-20 { margin-top: 20px; } .mb-10 { margin-bottom: 10px; } .mb-20 { margin-bottom: 20px; }
+
+/* Toggle */
+.toggle-group { display: flex; align-items: center; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); gap: 15px; background: #f9fafb; }
+.toggle-group .toggle-label { font-weight: 600; color: var(--text-main); flex: 1; }
+.toggle-status { font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 4px; min-width: 60px; text-align: center; border: 1px solid transparent; }
+.toggle { position: relative; width: 50px; height: 26px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #d1d5db; border-radius: 26px; transition: 0.3s; }
+.toggle .slider:before { content: ''; position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+.toggle input:checked + .slider { background: var(--success); }
+.toggle input:checked + .slider:before { transform: translateX(24px); }
+
+/* Modal Overlay */
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; animation: fadeIn 0.2s ease; }
+.modal { background: var(--surface); border-radius: var(--radius-md); padding: 25px; max-width: 500px; width: 95%; max-height: 85vh; overflow-y: auto; box-shadow: var(--shadow-sm); border-top: 4px solid var(--eci-indigo); }
+.modal h2 { margin-bottom: 20px; font-size: 1.3rem; font-weight: 700; color: var(--eci-indigo); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; padding-top: 15px; border-top: 1px solid var(--border); }
+
+/* Image classes */
+.candidate-logo { width: 48px; height: 48px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); }
+.candidate-logo-large { width: 64px; height: 64px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); }
+.candidate-logo-result { width: 48px; height: 48px; border-radius: 4px; object-fit: cover; border: 1px solid var(--border); }
+.no-logo, .no-logo-small, .no-logo-large { display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; flex-shrink: 0; border-radius: 4px; background: var(--text-muted); }
+.no-logo { width: 48px; height: 48px; font-size: 1.2rem; }
+.no-logo-large { width: 64px; height: 64px; font-size: 1.5rem; }
+.no-logo-small { width: 48px; height: 48px; font-size: 1.2rem; }
+
+/* Badges */
+.badge { padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; display: inline-block; margin: 2px; text-transform: uppercase; border: 1px solid transparent; }
+.badge-success { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.badge-pending { background: #fef9c3; color: #854d0e; border-color: #fef08a; }
+.badge-info { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.badge-purple { background: #f3e8ff; color: #6b21a8; border-color: #e9d5ff; }
+
+/* Pills & CBs */
+.state-pill { display: inline-block; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin: 4px; font-size: 0.95rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text-main); transition: all 0.2s; }
+.state-pill:hover { border-color: var(--eci-indigo); color: var(--eci-indigo); background: #f5f3ff; }
+.state-pill.active { background: var(--eci-indigo); color: white; border-color: var(--eci-indigo); }
+.cb-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cb-label { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.9rem; transition: all 0.2s; background: var(--surface); }
+.cb-label:hover { border-color: var(--eci-indigo); }
+.cb-label input { accent-color: var(--eci-indigo); width: 16px; height: 16px; cursor: pointer; }
+.cb-label.checked { border-color: var(--eci-indigo); background: #f5f3ff; color: var(--eci-indigo); font-weight: 600; }
+
+@media(max-width: 768px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .main-header { flex-direction: column; gap: 15px; align-items: flex-start; }
+    .eci-card { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Mini Top Header -->
+<div class="mini-top-bar">
+    <span onclick="showSection('home')">🏠</span>
+    <span>A-</span>
+    <span>A</span>
+    <span>A+</span>
+    <select class="language-select">
+        <option>English</option>
+        <option>हिंदी</option>
+    </select>
+</div>
+
+<!-- Main Branding Header -->
+<header class="main-header">
+    <div class="brand-section">
+        <div class="brand-logo-group">
+            <div class="eci-logo">🗳️</div>
+            <div style="font-weight: 700; color: #16a34a; font-size: 1.2rem; letter-spacing: 0.5px;">SEP</div>
+        </div>
+        <div class="brand-text">
+            <span class="brand-text-hi">विद्यालय चुनाव पोर्टल</span>
+            <span class="brand-text-en">SCHOOL ELECTION PORTAL</span>
+        </div>
+    </div>
+    <div class="header-actions">
+        <button class="login-btn-header" onclick="showSection('home')">Home</button>
+        <button class="login-btn-header" onclick="showSection('admin')">Admin Login</button>
+        <button class="login-btn-header" onclick="showSection('voter')">Voter Login</button>
+    </div>
+</header>
+
+<!-- HOME DASHBOARD (Mimics ECI Forms & Services UI) -->
+<div id="home-section" class="section active">
+    <div id="home-notification" class="notification-banner"><span class="bell">🔔</span><span id="home-notif-text"></span></div>
+    
+    <div class="dashboard-grid">
+        
+        <!-- Left Panel: Voting Forms / Actions -->
+        <div class="dashboard-panel">
+            <div class="panel-header">VOTING PORTAL</div>
+            <div class="panel-body">
+                
+                <!-- Card: Voter Login -->
+                <div class="eci-card card-pink">
+                    <div class="card-icon-wrapper">📝</div>
+                    <div class="card-content">
+                        <div class="card-title">Secure Voter Registration & Login</div>
+                        <div class="card-desc">Access your digital ballot to cast your vote securely in the ongoing intensive revision and election cycles.</div>
+                        <div class="card-actions">
+                            <button class="card-action-btn" onclick="showSection('voter')">Voter Login</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card: Admin Services -->
+                <div class="eci-card card-blue">
+                    <div class="card-icon-wrapper">🛡️</div>
+                    <div class="card-content">
+                        <div class="card-title">Electoral Officer Dashboard</div>
+                        <div class="card-desc">For authorized officers to manage constituencies, candidate registrations, and electoral roll updates.</div>
+                        <div class="card-actions">
+                            <button class="card-action-btn" onclick="showSection('admin')">Admin Access ↗</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Right Panel: Services & Results -->
+        <div class="dashboard-panel">
+            <div class="panel-header">ELECTION RESULTS & SERVICES</div>
+            <div class="panel-body">
+                
+                <!-- Embedded Results Component styled like a card -->
+                <div class="eci-card card-green" style="flex-direction: column;">
+                    <div style="display:flex; align-items:center; gap:15px; margin-bottom: 10px;">
+                        <div class="card-icon-wrapper" style="width:40px;height:40px;font-size:1.2rem;">📊</div>
+                        <div class="card-title" style="margin:0;">Live Election Results</div>
+                    </div>
+                    
+                    <div id="home-state-pills" style="display:none; margin-bottom:15px; border-bottom:1px solid var(--card-green-border); padding-bottom:10px;"></div>
+                    
+                    <div id="home-results" style="background: white; border-radius: 6px; padding: 15px; border: 1px solid var(--card-green-border);">
+                        <p class="text-muted text-center" style="padding:15px; font-weight:500;">Results are strictly confidential until officially published by the commission.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin-section" class="section">
+    <div id="admin-login-box" class="login-container">
+        <div class="app-card" style="border-top: 4px solid var(--eci-indigo);">
+            <div class="login-icon">🛡️</div>
+            <h2 class="text-center" style="border:none; margin-bottom: 5px;">Officer Login Portal</h2>
+            <p class="text-muted text-center mb-20" style="font-size:0.9rem;">Authorized Personnel Only</p>
+            <div id="admin-login-alert"></div>
+            <div class="form-group"><label>Officer ID / Username</label><input type="text" id="admin-username" placeholder="Enter credentials"></div>
+            <div class="form-group"><label>Secure Password</label><input type="password" id="admin-password" placeholder="Enter password"></div>
+            <button class="btn btn-primary btn-block mt-10" onclick="adminLogin()">Login to Dashboard</button>
+            <button class="btn btn-block mt-10" style="background:transparent; color:var(--text-muted); border:1px solid #d1d5db;" onclick="showSection('home')">Cancel</button>
+        </div>
+    </div>
+    
+    <div id="admin-dashboard" style="display:none;">
+        <div class="app-card" style="display:flex; justify-content:space-between; align-items:center; border-left: 4px solid var(--eci-indigo); padding: 15px 25px;">
+            <div>
+                <h2 style="color: var(--text-main); margin-bottom: 2px; border:none; padding:0;">Officer Dashboard</h2>
+                <p style="color: var(--text-muted); font-size:0.9rem; font-weight: 500;">Welcome, <span id="admin-name" style="font-weight:700;">Admin</span></p>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="adminLogout()">Sign Out</button>
+        </div>
+        
+        <!-- TABS -->
+        <div class="tab-nav">
+            <button class="active" onclick="showAdminTab('states',this)">🏛️ Constituencies</button>
+            <button onclick="showAdminTab('candidates',this)">👤 Nominees</button>
+            <button onclick="showAdminTab('voters',this)">🗳️ Electoral Roll</button>
+            <button onclick="showAdminTab('live',this)">📊 Live Polling</button>
+            <button onclick="showAdminTab('settings',this)">⚙️ System config</button>
+        </div>
+
+        <!-- STATES -->
+        <div id="admin-tab-states" class="tab-content active">
+            <div class="app-card" style="border-top: 4px solid var(--card-blue-btn);">
+                <h3>Add Constituency / Region</h3>
+                <div id="state-alert"></div>
+                <div class="grid-2" style="align-items: end;">
+                    <div class="form-group" style="margin: 0;">
+                        <label>Constituency Name</label>
+                        <input type="text" id="state-name" placeholder="Enter official name">
+                    </div>
+                    <button class="btn btn-success" onclick="addState()">+ Add Record</button>
+                </div>
+            </div>
+            <div class="app-card">
+                <h3>Active Constituencies</h3>
+                <div class="table-responsive" id="states-table"></div>
+            </div>
+        </div>
+
+        <!-- CANDIDATES -->
+        <div id="admin-tab-candidates" class="tab-content">
+            <div class="app-card">
+                <h3>Select Constituency</h3>
+                <select id="cand-state-select" class="state-select" onchange="onCandStateChange()"><option value="">-- Choose Option --</option></select>
+            </div>
+            <div id="cand-content" style="display:none;">
+                <div class="app-card" style="border-top: 4px solid var(--card-orange-btn);">
+                    <h3>Register Nominee for <span id="cand-state-name" style="color: var(--card-orange-btn);"></span></h3>
+                    <div id="candidate-alert"></div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Candidate Legal Name</label><input type="text" id="cand-name" placeholder="Full name as per records"></div>
+                        <div class="form-group"><label>Party Affiliation</label><input type="text" id="cand-party" placeholder="Recognized Party Name"></div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Additional Details</label><input type="text" id="cand-desc" placeholder="Remarks (Optional)"></div>
+                        <div class="form-group">
+                            <label>Party Symbol / Logo</label>
+                            <input type="file" id="cand-logo" accept="image/*" onchange="previewLogo(this,'cand-logo-preview')">
+                            <div class="logo-preview" id="cand-logo-preview"><span class="placeholder">No symbol</span></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-success mt-10" onclick="addCandidate()">+ Register Nominee</button>
+                </div>
+                <div class="app-card">
+                    <h3>Nomination List</h3>
+                    <div class="table-responsive" id="candidates-table"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VOTERS -->
+        <div id="admin-tab-voters" class="tab-content">
+            <div class="app-card" style="border-top: 4px solid var(--card-pink-btn);">
+                <h3>Electoral Roll Registration</h3>
+                <div id="voter-alert"></div>
+                <div class="grid-2">
+                    <div class="form-group"><label>EPIC No. / Voter ID</label><input type="text" id="voter-username" placeholder="Unique Identifier"></div>
+                    <div class="form-group"><label>Portal Password</label><input type="text" id="voter-password" placeholder="Assign password"></div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group"><label>Electors Name</label><input type="text" id="voter-name" placeholder="Full legal name"></div>
+                    <div class="form-group"><label>Contact Email</label><input type="email" id="voter-email" placeholder="Optional"></div>
+                </div>
+                <div class="form-group">
+                    <label>Assign Electoral Constituency</label>
+                    <div class="cb-group" id="voter-state-checkboxes"></div>
+                </div>
+                <button class="btn btn-success mt-10" onclick="addVoter()">+ Add to Roll</button>
+            </div>
+            <div class="app-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3>Electoral Database</h3>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <input type="text" id="voter-search-input" placeholder="Search Name or EPIC..." onkeyup="filterVotersTable()" 
+                               style="width: 200px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.85rem;">
+                        <button class="btn btn-success btn-sm" onclick="downloadElectoralRoll()">📥 Download Excel</button>
+                        <select id="voter-filter-select" class="state-select" onchange="loadVoters()" style="width:auto;"><option value="">All</option></select>
+                    </div>
+                </div>
+                <div class="table-responsive" id="voters-table"></div>
+            </div>
+        </div>
+
+        <!-- LIVE -->
+        <div id="admin-tab-live" class="tab-content">
+            <div class="app-card">
+                <h3>Live Polling Station</h3>
+                <select id="live-state-select" class="state-select" onchange="loadLiveVotes()"><option value="">-- View National Overview --</option></select>
+            </div>
+            <div id="live-stats" class="stats-grid"></div>
+            <div class="app-card" style="border-top: 4px solid var(--card-green-btn);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px;">
+                    <h3 style="margin:0;">📈 Polling Trends</h3>
+                    <button class="btn btn-primary btn-sm" onclick="loadLiveVotes()">🔄 Refresh Feed</button>
+                </div>
+                <div id="live-votes-content"></div>
+            </div>
+        </div>
+
+        <!-- SETTINGS -->
+        <div id="admin-tab-settings" class="tab-content">
+            <div class="app-card" style="border-top: 4px solid var(--card-yellow-btn);">
+                <h3>⚙️ Commission Settings</h3>
+                <p class="text-muted mb-20" style="font-size:0.9rem;">Manage public portal configurations.</p>
+                <div class="toggle-group">
+                    <span class="toggle-label">📊 Declare Results to Public Home Dashboard</span>
+                    <label class="toggle"><input type="checkbox" id="toggle-results" onchange="updateSetting('showResults',this.checked)"><span class="slider"></span></label>
+                    <span id="results-status" class="toggle-status">OFF</span>
+                </div>
+            </div>
+            <div class="app-card">
+                <h3>🔔 Public Advisory Banner</h3>
+                <div class="form-group">
+                    <textarea id="notification-text" rows="2" placeholder="Enter official notification text..."></textarea>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button class="btn btn-primary" onclick="sendNotification()">📢 Publish</button>
+                    <button class="btn btn-warning" onclick="clearNotification()">Revoke</button>
+                </div>
+            </div>
+            <div class="app-card" style="border: 1px solid #fca5a5; background: #fef2f2;">
+                <h3 style="color: var(--danger);">⚠️ System Override: Reset Polling Data</h3>
+                <p class="text-muted mb-15" style="font-size:0.9rem;">Executing this will purge recorded votes. Strictly for pre-election testing.</p>
+                <div class="form-group">
+                    <select id="reset-state-select" class="state-select"><option value="">-- Entire Database --</option></select>
+                </div>
+                <button class="btn btn-danger" onclick="resetVotes()">⚠️ Execute Purge</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- VOTER -->
+<div id="voter-section" class="section">
+    <div id="voter-login-box" class="login-container">
+        <div class="app-card" style="border-top: 4px solid var(--card-pink-btn);">
+            <div class="login-icon" style="color:var(--card-pink-btn);">📝</div>
+            <h2 class="text-center" style="border:none; margin-bottom:5px;">Elector Login</h2>
+            <p class="text-muted text-center mb-20" style="font-size:0.9rem;">Access your digital ballot</p>
+            <div id="voter-login-alert"></div>
+            <div class="form-group"><label>EPIC No. / Voter ID</label><input type="text" id="vlogin-username" placeholder="Enter ID"></div>
+            <div class="form-group"><label>Password</label><input type="password" id="vlogin-password" placeholder="Enter password"></div>
+            <button class="btn btn-success btn-block mt-10" onclick="voterLogin()">Verify & Login</button>
+            <button class="btn btn-block mt-10" style="background:transparent; color:var(--text-muted); border:1px solid #d1d5db;" onclick="showSection('home')">Cancel</button>
+        </div>
+    </div>
+    
+    <div id="voter-dashboard" style="display:none;">
+        <div class="app-card" style="display:flex; justify-content:space-between; align-items:center; border-left: 4px solid var(--success); padding: 15px 25px;">
+            <div>
+                <h2 style="color: var(--text-main); margin-bottom: 2px; border:none; padding:0;">Voter Terminal</h2>
+                <p style="color: var(--text-muted); font-size:0.9rem; font-weight: 500;">Elector: <span id="voter-dash-name" style="font-weight:700;">Citizen</span></p>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="voterLogout()">Secure Logout</button>
+        </div>
+        <div id="voter-notification" class="notification-banner"><span class="bell">🔔</span><span id="voter-notif-text"></span></div>
+        <div id="voter-content-area"></div>
+    </div>
+</div>
+
+<!-- MODAL -->
+<div id="edit-modal" class="modal-overlay">
+    <div class="modal">
+        <h2 id="modal-title">Edit Record</h2>
+        <div id="modal-body"></div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal()" style="background: #e5e7eb; color: var(--text-main);">Cancel</button>
+            <button class="btn btn-primary" id="modal-save-btn">Update Record</button>
+        </div>
+    </div>
+</div>
+
+<script>
+var API='https://p2s1tg4cfj.execute-api.us-east-1.amazonaws.com/prod/api';
+var adminToken='',voterToken='',currentCandLogo='',allStates=[];
+// --- DOWNLOAD EXCEL FUNCTION ---
+function downloadElectoralRoll() {
+    if (!_vData || _vData.length === 0) {
+        alert("No voter data loaded to download.");
+        return;
+    }
+    const excelData = _vData.map(v => ({
+        "EPIC No.": v.username,
+        "Elector Name": v.name,
+        "Email": v.email || "N/A",
+        "Assigned Constituency": (v.stateIds || []).map(sid => getStateName(sid)).join(", "),
+        "Voting Status": (v.votedStates || []).length > 0 ? "Voted" : "Pending"
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Electoral Roll");
+    XLSX.writeFile(workbook, "Electoral_Roll_VSP.xlsx");
+}
+// --- SEARCH LOGIC ---
+function filterVotersTable() {
+    var query = document.getElementById('voter-search-input').value.toLowerCase();
+    var filtered = _vData.filter(v => 
+        v.name.toLowerCase().includes(query) || v.username.toLowerCase().includes(query)
+    );
+    renderVoterTable(filtered);
+}
+
+// --- UPDATED SEARCH & RENDER LOGIC ---
+function filterVotersTable() {
+    var query = document.getElementById('voter-search-input').value.toLowerCase();
+    var filtered = _vData.filter(v => 
+        v.name.toLowerCase().includes(query) || v.username.toLowerCase().includes(query)
+    );
+    renderVoterTable(filtered);
+}
+
+function renderVoterTable(data) {
+    var container = document.getElementById('voters-table');
+    if (!data.length) { 
+        container.innerHTML = '<p class="text-muted" style="padding:15px;">No records found.</p>'; 
+        return; 
+    }
+
+    var h = '<table><tr><th>Elector Details</th><th>Assigned Constituency</th><th>Polling Status</th><th>Actions</th></tr>';
+    
+    data.forEach(v => {
+        // Build Constituency Badges
+        var stBadges = (v.stateIds || []).map(sid => 
+            `<span class="badge badge-purple">${getStateName(sid)}</span>`
+        ).join(' ');
+
+        // Build Polling Status Badges
+        var votBadges = '';
+        if ((v.votedStates || []).length === 0) {
+            votBadges = '<span class="badge badge-pending">Pending</span>';
+        } else {
+            v.votedStates.forEach(sid => {
+                votBadges += `<span class="badge badge-success">Polled: ${getStateName(sid)}</span> `;
+            });
+        }
+
+        // Build Table Row with both Edit and Delete buttons
+        h += `<tr>
+                <td>
+                    <div style="font-weight:700;">${v.name}</div>
+                    <div style="color:var(--text-muted); font-size:0.85rem; margin-top:2px;">EPIC: ${v.username}</div>
+                </td>
+                <td>${stBadges}</td>
+                <td>${votBadges}</td>
+                <td style="white-space:nowrap;">
+                    <button class="btn btn-primary btn-sm" onclick="editVoter('${v.username}')">Edit</button>
+                    <button class="btn btn-danger btn-sm" style="margin-left: 5px;" onclick="deleteVoter('${v.username}')">Del</button>
+                </td>
+            </tr>`;
+    });
+
+    container.innerHTML = h + '</table>';
+}
+
+// --- UPDATED loadVoters to keep things in sync ---
+async function loadVoters() {
+    var fid = document.getElementById('voter-filter-select').value;
+    var url = '/admin/voters' + (fid ? `?stateId=${encodeURIComponent(fid)}` : '');
+    try {
+        var d = await apiCall(url, 'GET', null, adminToken);
+        _vData = d.voters || [];
+        
+        // Reset search input when refreshing or filtering by constituency
+        document.getElementById('voter-search-input').value = ''; 
+        
+        renderVoterTable(_vData);
+    } catch (e) {
+        console.error("Error loading voters:", e);
+    }
+}
+// === NAV ===
+function showSection(n){
+    document.querySelectorAll('.section').forEach(function(s){s.classList.remove('active')});
+    document.getElementById(n+'-section').classList.add('active');
+    if(n==='home')loadHomeData();
+}
+function showAdminTab(n,b){document.querySelectorAll('.tab-content').forEach(function(t){t.classList.remove('active')});document.getElementById('admin-tab-'+n).classList.add('active');document.querySelectorAll('.tab-nav button').forEach(function(x){x.classList.remove('active')});if(b)b.classList.add('active');if(n==='states')loadStates();if(n==='candidates'){refreshDropdowns();onCandStateChange();}if(n==='voters'){refreshDropdowns();populateVoterCBs();loadVoters();}if(n==='live'){refreshDropdowns();loadLiveVotes();}if(n==='settings')loadSettings();}
+
+// === API ===
+async function apiCall(p,m,bd,tk){m=m||'GET';var o={method:m,headers:{'Content-Type':'application/json'}};if(tk)o.headers['Authorization']='Bearer '+tk;if(bd)o.body=JSON.stringify(bd);var r=await fetch(API+p,o);var d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');return d;}
+function showAlert(id,msg,t){t=t||'success';var e=document.getElementById(id);if(e){e.innerHTML='<div class="alert alert-'+t+'" style="border-left:4px solid '+(t==='error'?'#b91c1c':'#15803d')+'; padding:10px; border-radius:4px; margin-bottom:15px; background:'+(t==='error'?'#fee2e2':'#dcfce7')+'; color:'+(t==='error'?'#991b1b':'#166534')+'; font-size:0.9rem;">'+msg+'</div>';setTimeout(function(){e.innerHTML='';},4000);}}
+
+// === LOGO ===
+function previewLogo(i,pid){var p=document.getElementById(pid);if(i.files&&i.files[0]){if(i.files[0].size>5*1024*1024){alert('Max 5MB');i.value='';return;}compressImage(i.files[0],function(b){p.innerHTML='<img src="'+b+'">';currentCandLogo=b;});}}
+function compressImage(f,cb){var r=new FileReader();r.onload=function(e){var img=new Image();img.onload=function(){var c=document.createElement('canvas');var m=150,w=img.width,h=img.height;if(w>h){if(w>m){h=h*m/w;w=m;}}else{if(h>m){w=w*m/h;h=m;}}c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);cb(c.toDataURL('image/jpeg',0.7));};img.src=e.target.result;};r.readAsDataURL(f);}
+function renderLogo(l,n,c){if(l)return'<img src="'+l+'" alt="'+n+'" class="'+c+'">';var i=n?n.charAt(0).toUpperCase():'?';var nc='no-logo';if(c.indexOf('large')!==-1)nc='no-logo-large';else if(c.indexOf('result')!==-1)nc='no-logo-small';return'<div class="'+nc+'">'+i+'</div>';}
+
+// === DROPDOWNS ===
+async function refreshDropdowns(){try{var d=await apiCall('/admin/states','GET',null,adminToken);allStates=d.states||[];}catch(e){allStates=[];}
+['cand-state-select','live-state-select','reset-state-select','voter-filter-select'].forEach(function(sid){var s=document.getElementById(sid);if(!s)return;var v=s.value;var fo=sid==='live-state-select'||sid==='reset-state-select'||sid==='voter-filter-select'?'<option value="">-- All Constituencies --</option>':'<option value="">-- Choose Option --</option>';s.innerHTML=fo;allStates.forEach(function(st){s.innerHTML+='<option value="'+st.stateId+'"'+(v===st.stateId?' selected':'')+'>'+st.name+'</option>';});});}
+function populateVoterCBs(){var el=document.getElementById('voter-state-checkboxes');var h='';allStates.forEach(function(s){h+='<label class="cb-label" onclick="toggleCBStyle(this)"><input type="checkbox" class="voter-state-cb" value="'+s.stateId+'"> '+s.name+'</label>';});el.innerHTML=h||'<span class="text-muted" style="font-size:0.9rem;">No constituencies found. Add them first.</span>';}
+function toggleCBStyle(lbl){setTimeout(function(){var cb=lbl.querySelector('input');if(cb.checked)lbl.classList.add('checked');else lbl.classList.remove('checked');},10);}
+function getStateName(sid){var s=allStates.find(function(x){return x.stateId===sid;});return s?s.name:sid;}
+
+// === HOME ===
+async function loadHomeData(){try{var s=await apiCall('/settings');var b=document.getElementById('home-notification');if(s.notification){document.getElementById('home-notif-text').textContent=s.notification;b.classList.add('show');}else{b.classList.remove('show');}var rd=document.getElementById('home-results');var pd=document.getElementById('home-state-pills');if(s.showResults){var st=await apiCall('/states');var states=st.states||[];if(states.length>0){pd.style.display='block';var ph='';states.forEach(function(x,i){ph+='<span class="state-pill'+(i===0?' active':'')+'" onclick="selectHomeState(\''+x.stateId+'\',this)">'+x.name+'</span>';});pd.innerHTML=ph;loadHomeResults(states[0].stateId);}else{pd.style.display='none';rd.innerHTML='<p class="text-muted text-center" style="padding:10px;">No polling data available.</p>';}}else{pd.style.display='none';rd.innerHTML='<p class="text-muted text-center" style="padding:15px; font-weight:500;">Results are strictly confidential until officially published by the commission.</p>';}}catch(e){console.error(e);}}
+function selectHomeState(sid,btn){document.querySelectorAll('#home-state-pills .state-pill').forEach(function(p){p.classList.remove('active');});btn.classList.add('active');loadHomeResults(sid);}
+async function loadHomeResults(sid){var rd=document.getElementById('home-results');try{var d=await apiCall('/results?stateId='+encodeURIComponent(sid));var c=d.candidates||[];if(!c.length){rd.innerHTML='<p class="text-muted text-center" style="padding:10px;">No nominees registered in this constituency.</p>';return;}var tv=c.reduce(function(s,x){return s+(x.voteCount||0);},0);c.sort(function(a,b){return(b.voteCount||0)-(a.voteCount||0);});var h='<div style="margin-top: 10px;">';c.forEach(function(x,i){var p=tv>0?((x.voteCount||0)/tv*100).toFixed(1):0;h+='<div style="display:flex;align-items:center;gap:15px;margin-bottom:15px;">'+renderLogo(x.logo,x.name,'candidate-logo-result')+'<div style="flex:1;"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><strong style="color:var(--text-main); font-size:0.9rem;">'+x.name+' <span style="font-weight:400;color:var(--text-muted);font-size:0.85em;">('+x.party+')</span></strong><span style="font-weight:700;color:var(--eci-indigo); font-size:0.9rem;">'+(x.voteCount||0)+' <span style="font-weight:400;font-size:0.85em;color:var(--text-muted);">('+p+'%)</span></span></div><div class="progress-bar"><div class="progress-fill" style="width:'+Math.max(p,1)+'%"></div></div></div></div>';});h+='<div style="text-align:right; margin-top:20px; font-weight:700; color:var(--text-main); border-top: 1px solid var(--border); padding-top: 15px; font-size:0.9rem;">Total Ballots Counted: '+tv+'</div></div>';rd.innerHTML=h;}catch(e){rd.innerHTML='<p class="text-muted text-center" style="padding:10px;">Data retrieval failed.</p>';}}
+
+// === ADMIN LOGIN ===
+async function adminLogin(){var u=document.getElementById('admin-username').value.trim(),p=document.getElementById('admin-password').value.trim();if(!u||!p){showAlert('admin-login-alert','Enter Officer ID and Password','error');return;}try{var d=await apiCall('/login','POST',{username:u,password:p});if(d.role!=='admin'){showAlert('admin-login-alert','Access Denied.','error');return;}adminToken=d.token;document.getElementById('admin-name').textContent=d.name;document.getElementById('admin-login-box').style.display='none';document.getElementById('admin-dashboard').style.display='block';loadStates();}catch(e){showAlert('admin-login-alert',e.message,'error');}}
+function adminLogout(){adminToken='';document.getElementById('admin-login-box').style.display='block';document.getElementById('admin-dashboard').style.display='none';document.getElementById('admin-username').value='';document.getElementById('admin-password').value='';}
+
+// === STATES ===
+async function loadStates(){try{var d=await apiCall('/admin/states','GET',null,adminToken);allStates=d.states||[];refreshDropdowns();if(!allStates.length){document.getElementById('states-table').innerHTML='<p class="text-muted" style="padding: 15px;">No records found.</p>';return;}var h='<table><tr><th>Constituency</th><th>Voting Status</th><th>Actions</th></tr>';allStates.forEach(function(s){h+='<tr><td><div style="font-weight:700;">'+s.name+'</div><div style="color:var(--text-muted); font-size:0.8rem; margin-top:2px;">Ref: '+s.stateId+'</div></td><td><div style="display:flex; align-items:center; gap: 10px;"><label class="toggle"><input type="checkbox" '+(s.votingOpen?'checked':'')+' onchange="toggleStateVoting(\''+s.stateId+'\',this.checked)"><span class="slider"></span></label> <span class="badge '+(s.votingOpen?'badge-success':'badge-pending')+'">'+(s.votingOpen?'ACTIVE':'SUSPENDED')+'</span></div></td><td><button class="btn btn-primary btn-sm" onclick="editStateName(\''+s.stateId+'\')">Edit</button> <button class="btn btn-danger btn-sm" style="margin-left: 5px;" onclick="deleteState(\''+s.stateId+'\')">Delete</button></td></tr>';});h+='</table>';document.getElementById('states-table').innerHTML=h;}catch(e){console.error(e);}}
+async function addState(){var n=document.getElementById('state-name').value.trim();if(!n){showAlert('state-alert','Name is mandatory','error');return;}try{await apiCall('/admin/states','POST',{name:n},adminToken);showAlert('state-alert','Record saved successfully.','success');document.getElementById('state-name').value='';loadStates();}catch(e){showAlert('state-alert',e.message,'error');}}
+async function toggleStateVoting(sid,v){try{await apiCall('/admin/states','PUT',{stateId:sid,votingOpen:v},adminToken);loadStates();}catch(e){alert(e.message);}}
+function editStateName(sid){var s=allStates.find(function(x){return x.stateId===sid;});if(!s)return;document.getElementById('modal-title').textContent='Update Constituency';document.getElementById('modal-body').innerHTML='<div class="form-group"><label>Constituency Name</label><input type="text" id="edit-state-name" value="'+s.name+'"></div>';document.getElementById('modal-save-btn').onclick=async function(){try{await apiCall('/admin/states','PUT',{stateId:sid,name:document.getElementById('edit-state-name').value.trim()},adminToken);closeModal();loadStates();}catch(e){alert(e.message);}};document.getElementById('edit-modal').classList.add('show');}
+async function deleteState(sid){var s=allStates.find(function(x){return x.stateId===sid;});if(!confirm('Delete constituency "'+s.name+'" and wipe related nominees?'))return;if(!confirm('Confirm action?'))return;try{await apiCall('/admin/states','DELETE',{stateId:sid},adminToken);loadStates();}catch(e){alert(e.message);}}
+
+// === CANDIDATES ===
+function onCandStateChange(){var v=document.getElementById('cand-state-select').value;if(!v){document.getElementById('cand-content').style.display='none';return;}var s=allStates.find(function(x){return x.stateId===v;});document.getElementById('cand-state-name').textContent=s?s.name:'';document.getElementById('cand-content').style.display='block';loadCandidates();}
+async function loadCandidates(){var sid=document.getElementById('cand-state-select').value;if(!sid)return;try{var d=await apiCall('/admin/candidates?stateId='+encodeURIComponent(sid),'GET',null,adminToken);if(!d.candidates.length){document.getElementById('candidates-table').innerHTML='<p class="text-muted" style="padding: 15px;">No nominees found.</p>';return;}var h='<table><tr><th>Symbol</th><th>Nominee Info</th><th>Party</th><th>Votes</th><th>Actions</th></tr>';d.candidates.forEach(function(c){var lc=renderLogo(c.logo,c.name,'candidate-logo');if(c.logo)lc+='<div style="margin-top: 5px;"><button class="btn btn-warning" style="font-size:0.65rem; padding:2px 6px;" onclick="removeLogo(\''+c.candidateId+'\')">Clear Symbol</button></div>';h+='<tr><td style="text-align:center; width:80px;">'+lc+'</td><td><div style="font-weight:700;">'+c.name+'</div><div style="color:var(--text-muted); font-size:0.85rem; margin-top:2px;">'+(c.description||'-')+'</div></td><td><span class="badge badge-info">'+c.party+'</span></td><td><strong style="font-size:1.1rem;">'+(c.voteCount||0)+'</strong></td><td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="editCandidate(\''+c.candidateId+'\')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteCandidate(\''+c.candidateId+'\')">Del</button></td></tr>';});h+='</table>';document.getElementById('candidates-table').innerHTML=h;window._cData=d.candidates;}catch(e){console.error(e);}}
+async function addCandidate(){var sid=document.getElementById('cand-state-select').value,n=document.getElementById('cand-name').value.trim(),p=document.getElementById('cand-party').value.trim(),ds=document.getElementById('cand-desc').value.trim();if(!n||!p){showAlert('candidate-alert','Name and party required.','error');return;}try{await apiCall('/admin/candidates','POST',{name:n,party:p,description:ds,logo:currentCandLogo||'',stateId:sid},adminToken);showAlert('candidate-alert','Nominee registered.','success');document.getElementById('cand-name').value='';document.getElementById('cand-party').value='';document.getElementById('cand-desc').value='';document.getElementById('cand-logo').value='';document.getElementById('cand-logo-preview').innerHTML='<span class="placeholder">No symbol</span>';currentCandLogo='';loadCandidates();}catch(e){showAlert('candidate-alert',e.message,'error');}}
+function editCandidate(cid){var c=window._cData.find(function(x){return x.candidateId===cid;});if(!c)return;var lp=c.logo?'<img src="'+c.logo+'" style="width:100px;height:100px;object-fit:cover;border-radius:4px;">':'<span class="placeholder">No symbol</span>';var rb=c.logo?'<button class="btn btn-warning btn-sm mt-10" id="edit-remove-logo-btn" onclick="removeLogoInModal()">Clear Symbol</button>':'';document.getElementById('modal-title').textContent='Update Nominee';document.getElementById('modal-body').innerHTML='<div class="form-group"><label>Candidate Name</label><input type="text" id="edit-cand-name" value="'+c.name+'"></div><div class="form-group"><label>Party Name</label><input type="text" id="edit-cand-party" value="'+c.party+'"></div><div class="form-group"><label>Remarks</label><textarea id="edit-cand-desc" rows="2">'+(c.description||'')+'</textarea></div><div class="form-group"><label>Update Symbol</label><input type="file" id="edit-cand-logo" accept="image/*" onchange="previewLogo(this,\'edit-cand-logo-preview\')"><div class="logo-preview" id="edit-cand-logo-preview">'+lp+'</div>'+rb+'</div>';currentCandLogo=c.logo||'';document.getElementById('modal-save-btn').onclick=async function(){try{await apiCall('/admin/candidates','PUT',{candidateId:c.candidateId,name:document.getElementById('edit-cand-name').value,party:document.getElementById('edit-cand-party').value,description:document.getElementById('edit-cand-desc').value,logo:currentCandLogo},adminToken);closeModal();currentCandLogo='';loadCandidates();}catch(e){alert(e.message);}};document.getElementById('edit-modal').classList.add('show');}
+async function deleteCandidate(id){if(!confirm('Remove nominee?'))return;try{await apiCall('/admin/candidates','DELETE',{candidateId:id},adminToken);loadCandidates();}catch(e){alert(e.message);}}
+async function removeLogo(cid){if(!confirm('Clear symbol?'))return;var c=window._cData.find(function(x){return x.candidateId===cid;});if(!c)return;try{await apiCall('/admin/candidates','PUT',{candidateId:cid,name:c.name,party:c.party,description:c.description||'',logo:''},adminToken);loadCandidates();}catch(e){alert(e.message);}}
+function removeLogoInModal(){if(!confirm('Clear this image?'))return;currentCandLogo='';document.getElementById('edit-cand-logo-preview').innerHTML='<span class="placeholder">Cleared</span>';var b=document.getElementById('edit-remove-logo-btn');if(b)b.style.display='none';}
+
+// === VOTERS ===
+async function loadVoters(){var fid=document.getElementById('voter-filter-select').value;var url='/admin/voters';if(fid)url+='?stateId='+encodeURIComponent(fid);try{var d=await apiCall(url,'GET',null,adminToken);if(!d.voters.length){document.getElementById('voters-table').innerHTML='<p class="text-muted" style="padding: 15px;">No electors found in roll.</p>';return;}var h='<table><tr><th>Elector Details</th><th>Assigned Constituency</th><th>Polling Status</th><th>Actions</th></tr>';d.voters.forEach(function(v){var stBadges='';(v.stateIds||[]).forEach(function(sid){stBadges+='<span class="badge badge-purple">'+getStateName(sid)+'</span> ';});var votBadges='';if((v.votedStates||[]).length===0){votBadges='<span class="badge badge-pending">Pending</span>';}else{(v.votedStates||[]).forEach(function(sid){votBadges+='<span class="badge badge-success">Polled: '+getStateName(sid)+'</span> ';});}h+='<tr><td><div style="font-weight:700;">'+v.name+'</div><div style="color:var(--text-muted); font-size:0.85rem; margin-top:2px;">EPIC: '+v.username+'</div></td><td>'+stBadges+'</td><td>'+votBadges+'</td><td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="editVoter(\''+v.username+'\')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteVoter(\''+v.username+'\')">Del</button></td></tr>';});h+='</table>';document.getElementById('voters-table').innerHTML=h;window._vData=d.voters;}catch(e){console.error(e);}}
+async function addVoter(){var u=document.getElementById('voter-username').value.trim(),p=document.getElementById('voter-password').value.trim(),n=document.getElementById('voter-name').value.trim(),em=document.getElementById('voter-email').value.trim();var cbs=document.querySelectorAll('.voter-state-cb:checked');var sids=[];cbs.forEach(function(cb){sids.push(cb.value);});if(!u||!p||!n){showAlert('voter-alert','EPIC, Password, and Name required.','error');return;}if(!sids.length){showAlert('voter-alert','Assign at least one constituency.','error');return;}try{await apiCall('/admin/voters','POST',{username:u,password:p,name:n,email:em,stateIds:sids},adminToken);showAlert('voter-alert','Elector added to roll.','success');document.getElementById('voter-username').value='';document.getElementById('voter-password').value='';document.getElementById('voter-name').value='';document.getElementById('voter-email').value='';document.querySelectorAll('.voter-state-cb').forEach(function(cb){cb.checked=false;});document.querySelectorAll('.cb-label').forEach(function(l){l.classList.remove('checked');});loadVoters();}catch(e){showAlert('voter-alert',e.message,'error');}}
+function editVoter(username){var v=window._vData.find(function(x){return x.username===username;});if(!v)return;var cbHtml='';allStates.forEach(function(s){var chk=(v.stateIds||[]).includes(s.stateId)?'checked':'';var cls=chk?'cb-label checked':'cb-label';cbHtml+='<label class="'+cls+'" onclick="toggleCBStyle(this)"><input type="checkbox" class="edit-voter-state-cb" value="'+s.stateId+'" '+chk+'> '+s.name+'</label>';});document.getElementById('modal-title').textContent='Update Elector Record';document.getElementById('modal-body').innerHTML='<div class="form-group"><label>EPIC No. (Cannot change)</label><input type="text" value="'+v.username+'" disabled style="background:#f3f4f6; cursor:not-allowed;"></div><div class="form-group"><label>Elector Name</label><input type="text" id="edit-voter-name" value="'+v.name+'"></div><div class="form-group"><label>Email</label><input type="email" id="edit-voter-email" value="'+(v.email||'')+'"></div><div class="form-group"><label>Reset Password (leave blank to keep)</label><input type="text" id="edit-voter-pwd"></div><div class="form-group"><label>Constituency Assignment</label><div class="cb-group">'+cbHtml+'</div></div>';document.getElementById('modal-save-btn').onclick=async function(){try{var pl={username:v.username,name:document.getElementById('edit-voter-name').value,email:document.getElementById('edit-voter-email').value};var pw=document.getElementById('edit-voter-pwd').value.trim();if(pw)pl.password=pw;var ecbs=document.querySelectorAll('.edit-voter-state-cb:checked');var esids=[];ecbs.forEach(function(cb){esids.push(cb.value);});if(!esids.length){alert('Select at least one constituency.');return;}pl.stateIds=esids;await apiCall('/admin/voters','PUT',pl,adminToken);closeModal();loadVoters();}catch(e){alert(e.message);}};document.getElementById('edit-modal').classList.add('show');}
+async function deleteVoter(u){if(!confirm('Strike off elector: '+u+'?'))return;try{await apiCall('/admin/voters','DELETE',{username:u},adminToken);loadVoters();}catch(e){alert(e.message);}}
+
+// === LIVE ===
+async function loadLiveVotes(){var sid=document.getElementById('live-state-select').value;var url='/admin/live';if(sid)url+='?stateId='+encodeURIComponent(sid);try{var d=await apiCall(url,'GET',null,adminToken);var t=d.totalVoters,v=d.votedCount,p=t-v,pc=t>0?(v/t*100).toFixed(1):0;document.getElementById('live-stats').innerHTML='<div class="stat-card"><div class="stat-number">'+t+'</div><div class="stat-label">Total Electors</div></div><div class="stat-card" style="border-top-color:var(--success);"><div class="stat-number" style="color:var(--success);">'+v+'</div><div class="stat-label">Votes Polled</div></div><div class="stat-card" style="border-top-color:var(--warning);"><div class="stat-number" style="color:var(--warning);">'+p+'</div><div class="stat-label">Pending</div></div><div class="stat-card" style="border-top-color:var(--eci-indigo);"><div class="stat-number" style="color:var(--eci-indigo);">'+pc+'%</div><div class="stat-label">Turnout %</div></div>';var cands=d.candidates||[];if(!cands.length){document.getElementById('live-votes-content').innerHTML='<p class="text-muted" style="padding: 15px;">No polling metrics.</p>';return;}var tv=cands.reduce(function(s,c){return s+(c.voteCount||0);},0);cands.sort(function(a,b){return(b.voteCount||0)-(a.voteCount||0);});var h='';cands.forEach(function(c,i){var vp=tv>0?((c.voteCount||0)/tv*100).toFixed(1):0;h+='<div style="display:flex;align-items:center;gap:15px;margin-bottom:15px; border-bottom:1px solid #e5e7eb; padding-bottom:10px;">'+renderLogo(c.logo,c.name,'candidate-logo-large')+'<div style="flex:1;"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><strong>'+c.name+' <span style="font-size:0.85rem;font-weight:400;color:var(--text-muted)">('+c.party+')</span></strong><span style="font-weight:700;">'+(c.voteCount||0)+' <span style="font-weight:400;color:var(--text-muted);font-size:0.85rem;">('+vp+'%)</span></span></div><div class="progress-bar"><div class="progress-fill" style="width:'+Math.max(vp,1)+'%"></div></div></div></div>';});document.getElementById('live-votes-content').innerHTML=h;}catch(e){console.error(e);}}
+
+// === SETTINGS ===
+async function loadSettings(){refreshDropdowns();try{var d=await apiCall('/admin/settings','GET',null,adminToken);document.getElementById('toggle-results').checked=d.showResults;var rs=document.getElementById('results-status');rs.textContent=d.showResults?'PUBLIC (LIVE)':'HIDDEN';rs.style.background=d.showResults?'#dcfce7':'#fee2e2';rs.style.color=d.showResults?'#166534':'#991b1b';document.getElementById('notification-text').value=d.notification||'';}catch(e){console.error(e);}}
+async function updateSetting(k,v){try{await apiCall('/admin/settings','POST',{settingKey:k,settingValue:String(v)},adminToken);if(k==='showResults'){var el=document.getElementById('results-status');el.textContent=v?'PUBLIC (LIVE)':'HIDDEN';el.style.background=v?'#dcfce7':'#fee2e2';el.style.color=v?'#166534':'#991b1b';}}catch(e){alert(e.message);if(k==='showResults')document.getElementById('toggle-results').checked=!v;}}
+async function sendNotification(){var m=document.getElementById('notification-text').value.trim();if(!m){alert('Enter text');return;}try{await apiCall('/admin/settings','POST',{settingKey:'notification',settingValue:m},adminToken);alert('Advisory published.');}catch(e){alert(e.message);}}
+async function clearNotification(){try{await apiCall('/admin/settings','POST',{settingKey:'notification',settingValue:''},adminToken);document.getElementById('notification-text').value='';alert('Advisory removed.');}catch(e){alert(e.message);}}
+async function resetVotes(){var sid=document.getElementById('reset-state-select').value;var msg=sid?'Clear polling data for this constituency?':'Clear ALL polling data national-wide?';if(!confirm('⚠️ '+msg))return;if(!confirm('Irreversible action. Proceed?'))return;try{await apiCall('/admin/reset','POST',{stateId:sid||undefined},adminToken);alert('System purged.');}catch(e){alert(e.message);}}
+
+// === VOTER ===
+async function voterLogin(){var u=document.getElementById('vlogin-username').value.trim(),p=document.getElementById('vlogin-password').value.trim();if(!u||!p){showAlert('voter-login-alert','Enter EPIC and Password','error');return;}try{var d=await apiCall('/login','POST',{username:u,password:p});if(d.role!=='voter'){showAlert('voter-login-alert','Invalid Elector Profile','error');return;}voterToken=d.token;document.getElementById('voter-dash-name').textContent=d.name;document.getElementById('voter-login-box').style.display='none';document.getElementById('voter-dashboard').style.display='block';loadVoterDashboard();}catch(e){showAlert('voter-login-alert',e.message,'error');}}
+function voterLogout(){voterToken='';document.getElementById('voter-login-box').style.display='block';document.getElementById('voter-dashboard').style.display='none';document.getElementById('vlogin-username').value='';document.getElementById('vlogin-password').value='';}
+
+async function loadVoterDashboard(){
+    try{
+        var settings=await apiCall('/settings');
+        var nb=document.getElementById('voter-notification');
+        if(settings.notification){document.getElementById('voter-notif-text').textContent=settings.notification;nb.classList.add('show');}else{nb.classList.remove('show');}
+
+        var status=await apiCall('/voter/status','GET',null,voterToken);
+        var states=status.states||[];
+        var cd=document.getElementById('voter-content-area');
+
+        if(!states.length){cd.innerHTML='<div class="app-card text-center" style="padding:40px 20px;"><div style="font-size:2.5rem; margin-bottom: 10px; color:var(--text-muted);">🛑</div><h2>No Constituency Assigned</h2><p class="text-muted mt-10">You are not mapped to any active electoral roll.</p></div>';return;}
+
+        window._voterStates=states;
+
+        var allVoted=states.every(function(s){return s.hasVoted;});
+        if(allVoted){
+            var vh='<div class="app-card text-center" style="padding:50px 20px; border-top: 4px solid var(--success);"><div style="font-size:3rem;margin-bottom:15px; color:var(--success);">✅</div><h2 style="color:var(--success); font-size: 1.8rem; border:none;">Voting Process Completed</h2><p class="text-muted mt-10" style="font-size: 1rem; max-width: 500px; margin: 0 auto;">Your ballot has been successfully recorded in the central server.</p><div class="mt-20" style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">';
+            states.forEach(function(s){vh+='<span class="badge badge-success" style="font-size:0.9rem; padding:6px 12px;">Polled: '+s.name+'</span>';});
+            vh+='</div></div>';
+            cd.innerHTML=vh;
+            return;
+        }
+
+        var html='';
+        if(states.length>1){
+            html+='<div id="voter-state-tabs">';
+            states.forEach(function(s,i){
+                var icon=s.hasVoted?'✅':(s.votingOpen?'🗳️':'🔒');
+                var cls=i===0?'voter-state-tab active':'voter-state-tab';
+                html+='<div class="'+cls+'" onclick="switchVoterState(\''+s.stateId+'\',this)"><span class="tab-icon">'+icon+'</span> <span style="text-align:center;">'+s.name+'</span></div>';
+            });
+            html+='</div>';
+        }
+        html+='<div id="voter-state-content"></div>';
+        cd.innerHTML=html;
+        loadVoterStateContent(states[0]);
+    }catch(e){console.error(e);document.getElementById('voter-content-area').innerHTML='<div class="app-card"><p class="text-danger">Communication failure. Retry.</p></div>';}
+}
+
+function switchVoterState(sid,btn){
+    if(document.getElementById('voter-state-tabs')){document.querySelectorAll('#voter-state-tabs .voter-state-tab').forEach(function(p){p.classList.remove('active');});btn.classList.add('active');}
+    var state=window._voterStates.find(function(s){return s.stateId===sid;});
+    if(state)loadVoterStateContent(state);
+}
+
+async function loadVoterStateContent(state){
+    var cd=document.getElementById('voter-state-content');
+
+    if(state.hasVoted){
+        cd.innerHTML='<div class="app-card text-center" style="padding:40px 20px; border-top: 4px solid var(--success);"><div style="font-size:3rem;margin-bottom:15px; color:var(--success);">✅</div><h2 style="color:var(--success); border:none;">Ballot Cast in '+state.name+'</h2><p class="text-muted mt-10">Your vote for this constituency is securely logged.</p></div>';
+        return;
+    }
+
+    if(!state.votingOpen){
+        cd.innerHTML='<div class="app-card text-center" style="padding:40px 20px; border-top: 4px solid var(--warning);"><div style="font-size:3rem;margin-bottom:15px; color:var(--warning);">🔒</div><h2 style="border:none;">Polling Suspended: '+state.name+'</h2><p class="text-muted mt-10">The returning officer has paused voting in this constituency.</p></div>';
+        return;
+    }
+
+    try{
+        var candData=await apiCall('/candidates?stateId='+encodeURIComponent(state.stateId));
+        if(!candData.candidates.length){cd.innerHTML='<div class="app-card text-center" style="padding:30px;"><p style="font-size:1rem; color:var(--text-muted);">No contesting candidates listed in '+state.name+'.</p></div>';return;}
+        
+        var html='<div class="app-card" style="border-top: 4px solid var(--eci-indigo);"><h2>🗳️ Electronic Ballot: '+state.name+'</h2><p class="text-muted mb-20" style="font-size: 0.95rem; background: #fffbeb; padding: 10px; border-left: 3px solid #f59e0b;">Select ONE candidate. Press the button at the bottom to register your vote.</p>';
+        candData.candidates.forEach(function(c){
+            html+='<label class="vote-card" onclick="selectCandidate(this,\''+c.candidateId+'\')"><input type="radio" name="vote-choice" value="'+c.candidateId+'">'+renderLogo(c.logo,c.name,'candidate-logo-large')+'<div class="candidate-info"><h3>'+c.name+'</h3><p>🏛️ '+c.party+(c.description?' &mdash; <i>'+c.description+'</i>':'')+'</p></div></label>';
+        });
+        html+='<button class="btn btn-primary btn-block mt-20" style="padding:16px; font-size:1.1rem; margin-top: 24px;" onclick="castVote(\''+state.stateId+'\')">Confirm & Register Vote</button></div>';
+        cd.innerHTML=html;
+    }catch(e){cd.innerHTML='<div class="app-card"><p class="text-danger">Error retrieving ballot paper.</p></div>';}
+}
+
+function selectCandidate(card,id){document.querySelectorAll('.vote-card').forEach(function(c){c.classList.remove('selected');});card.classList.add('selected');card.querySelector('input[type="radio"]').checked=true;}
+
+async function castVote(stateId){
+    var sel=document.querySelector('input[name="vote-choice"]:checked');
+    if(!sel){alert('Error: You must select a candidate to vote.');return;}
+    var state=window._voterStates.find(function(s){return s.stateId===stateId;});
+    var stateName=state?state.name:stateId;
+    if(!confirm('IMPORTANT\n\nYou are casting your vote for '+stateName+'.\n\nThis is final and cannot be modified later. Do you wish to proceed?'))return;
+    try{await apiCall('/vote','POST',{candidateId:sel.value,stateId:stateId},voterToken);alert('Success: Vote registered securely.');loadVoterDashboard();}catch(e){alert('Transmission Error: '+e.message);}
+}
+
+// === MODAL ===
+function closeModal(){document.getElementById('edit-modal').classList.remove('show');currentCandLogo='';}
+
+// === INIT ===
+loadHomeData();
+</script>
+</body>
+</html>
